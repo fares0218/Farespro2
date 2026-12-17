@@ -1000,6 +1000,14 @@ function loadState() {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const merged = { ...DEFAULT_STATE, ...JSON.parse(raw) };
+      // حماية/ترحيل للحالة المخزنة: أي حقل نوعه في الافتراضي مصفوفة أو كائن لازم يرجع بنفس النوع
+      // مهما كان شكل النسخة القديمة المخزنة، عشان أي شكل قديم ما يوقفش رسم الصفحة أبدًا
+      Object.keys(DEFAULT_STATE).forEach(k => {
+        const d = DEFAULT_STATE[k];
+        if (Array.isArray(d)) { if (!Array.isArray(merged[k])) merged[k] = d.slice(); }
+        else if (d && typeof d === 'object') { if (!merged[k] || typeof merged[k] !== 'object' || Array.isArray(merged[k])) merged[k] = JSON.parse(JSON.stringify(d)); }
+      });
+      if (Array.isArray(merged.homeTiles)) merged.homeTiles = merged.homeTiles.filter(t => t && typeof t === 'object');
       if (!Array.isArray(merged.expenses)) merged.expenses = DEFAULT_STATE.expenses.slice();
       if (!Array.isArray(merged.banks)) merged.banks = DEFAULT_STATE.banks.slice();
       if (!Array.isArray(merged.boxTx)) merged.boxTx = [];
@@ -3630,7 +3638,6 @@ function saveUser(id) {
   const user = (document.getElementById('uUser')?.value || '').trim();
   const pass = document.getElementById('uPass')?.value || '';
   const role = document.getElementById('uRole')?.value || 'مبيعات';
-  const box = document.getElementById('uBox')?.value || '';
   const bal = parseFloat(document.getElementById('uBal')?.value) || 0;
   const salary = parseFloat(document.getElementById('uSalary')?.value) || 0;
   const payDay = parseInt(document.getElementById('uPayDay')?.value || '5', 10);
@@ -4105,7 +4112,7 @@ function getCustomerLedgerLink(custId) {
   return base + '#ledger=' + token;
 }
 
-function /*removed*/(msg, custId) {
+function appendLedgerLinkToMsg(msg, custId) {
   if (!S.customerLedgerEnabled || !custId) return msg;
   const link = getCustomerLedgerLink(custId);
   if (!link) return msg;
